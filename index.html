@@ -72,7 +72,7 @@ td input{width:100%;padding:7px 9px}.num{text-align:center;font-variant-numeric:
 #sug .op,#sug .ex{padding:10px 14px;display:flex;justify-content:space-between;gap:10px;cursor:pointer;font-size:13.5px}
 #sug .ex{color:var(--mut);cursor:default}#sug small{color:var(--mut)}
 #sug .op.on,#sug .op:hover{background:var(--pri);color:#fff}
-.auth{max-width:430px;margin:50px auto;padding:28px}.auth h2{justify-content:center;color:var(--pri);font-size:20px}
+.auth{max-width:430px;margin:60px auto;padding:28px}.auth h2{justify-content:center;color:var(--pri);font-size:20px}
 .auth .tabs{display:flex;gap:6px;margin-bottom:18px;background:var(--pn2);padding:4px;border-radius:12px;border:1px solid var(--ln)}
 .auth .tabs button{flex:1;padding:9px;border:0;border-radius:9px;background:none;color:var(--mut);cursor:pointer;font-weight:700;font-size:13px}
 .auth .tabs button.on{background:var(--pn);color:var(--pri);box-shadow:var(--sh)}
@@ -93,8 +93,7 @@ td input{width:100%;padding:7px 9px}.num{text-align:center;font-variant-numeric:
 .warnline{color:var(--out);font-size:12px;font-weight:700}
 .mnav{display:none}
 @media(max-width:860px){
-  .app{display:block}
-  aside{display:none}main{padding:14px 12px 90px}#ubar{padding:9px 12px}.clock{display:none}
+  .app{display:block}aside{display:none}main{padding:14px 12px 90px}#ubar{padding:9px 12px}.clock{display:none}
   .mnav{display:flex;position:fixed;bottom:0;left:0;right:0;background:var(--nav);color:var(--navInk);border-top:1px solid rgba(255,255,255,.08);z-index:70;padding:6px 4px;justify-content:space-around}
   .mnav button{flex:1;border:0;background:none;color:var(--navMut);display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;padding:7px 2px;border-radius:9px;cursor:pointer}
   .mnav button .ic{font-size:17px}.mnav button.on{color:#fff}
@@ -122,7 +121,7 @@ td input{width:100%;padding:7px 9px}.num{text-align:center;font-variant-numeric:
   .badge{border:1px solid #000!important;color:#000!important;background:none!important}
 }
 </style></head><body>
-<div class="app">
+<div class="app" id="appShell" hidden>
   <aside id="side">
     <div class="brand"><div class="logo">📦</div><div><b>جرد المستودع</b><small>نظام إدارة المخزون 2027</small></div></div>
     <button data-go="items"><span class="ic">🏷️</span> الأصناف</button>
@@ -135,13 +134,10 @@ td input{width:100%;padding:7px 9px}.num{text-align:center;font-variant-numeric:
     <div class="nfoot">مزامنة سحابية آمنة<br>Supabase + GitHub Pages</div>
   </aside>
   <div class="right">
-    <div id="ubar" hidden>
+    <div id="ubar">
       <div class="avatar" id="uav">؟</div>
       <div class="uname"><span id="uname"></span><small>مستخدم النظام</small></div>
-      <div class="whsel">
-        <span>🏢</span><select id="selBranch" title="الفرع"></select>
-        <span>🏬</span><select id="selWh" title="المستودع"></select>
-      </div>
+      <div class="whsel"><span>🏢</span><select id="selBranch"></select><span>🏬</span><select id="selWh"></select></div>
       <span class="spacer"></span>
       <span id="sstat" class="sstat">متصل</span>
       <span class="clock" id="clk"></span>
@@ -153,7 +149,8 @@ td input{width:100%;padding:7px 9px}.num{text-align:center;font-variant-numeric:
     <main><div id="app"></div></main>
   </div>
 </div>
-<div class="mnav noprint" id="mnav">
+<div id="authHost"></div>
+<div class="mnav noprint" id="mnav" hidden>
   <button data-go="items"><span class="ic">🏷️</span>الأصناف</button>
   <button data-go="in"><span class="ic">📥</span>دخول</button>
   <button data-go="out"><span class="ic">📤</span>خروج</button>
@@ -163,11 +160,11 @@ td input{width:100%;padding:7px 9px}.num{text-align:center;font-variant-numeric:
 </div>
 <div id="sug" hidden></div><div id="toasts"></div><div id="modalHost"></div>
 <script>
-const KEY='inv2027',SKEY='inv2027_session',TKEY='inv2027_theme',SB_URL='https://gffzagrjhnjunvbqbpvt.supabase.co',SB_KEY='sb_publishable_tdHon1uAdg-6sPoiiZeIfg_-SV3arcm';
+const KEY='inv2027',TKEY='inv2027_theme',SB_URL='https://gffzagrjhnjunvbqbpvt.supabase.co',SB_KEY='sb_publishable_tdHon1uAdg-6sPoiiZeIfg_-SV3arcm';
 const DEFMETA={wh:'إدارة المستودع',sub:'نظام جرد المستودع 2027',logo:''};
 let db={items:[],vouchers:[],meta:Object.assign({},DEFMETA),branches:[],warehouses:[],activeBranch:'',activeWh:''},page='items',ed=null,q='',df='',dt='',sortBy='name',sortDir=1,movItem='',movFrom='',movTo='',user=null,session=null,syncing=false,pushT=null,lastSync=null,authMode='login',amsg='',amsgOk=false,authU='',modal=null;
 try{const r=localStorage.getItem(KEY);if(r)loadDb(JSON.parse(r))}catch(e){}
-try{const s=localStorage.getItem(SKEY);if(s)session=JSON.parse(s)}catch(e){}
+try{localStorage.removeItem('inv2027_session')}catch(e){}
 try{if(localStorage.getItem(TKEY)==='dark')document.body.classList.add('dark')}catch(e){}
 function loadDb(raw){db={items:Array.isArray(raw.items)?raw.items:[],vouchers:Array.isArray(raw.vouchers)?raw.vouchers:[],meta:Object.assign({},DEFMETA,raw.meta||{}),branches:Array.isArray(raw.branches)?raw.branches:[],warehouses:Array.isArray(raw.warehouses)?raw.warehouses:[],activeBranch:raw.activeBranch||'',activeWh:raw.activeWh||''};ensureOrg()}
 function ensureOrg(){if(!db.branches.length){db.branches.push({id:'b_main',name:'الفرع الرئيسي'});db.activeBranch='b_main'}if(!db.warehouses.length){db.warehouses.push({id:'w_main',branchId:db.activeBranch||db.branches[0].id,name:'المستودع الرئيسي'});db.activeWh='w_main'}if(!db.branches.some(b=>b.id===db.activeBranch))db.activeBranch=db.branches[0].id;const bs=db.warehouses.filter(w=>w.branchId===db.activeBranch);if(!bs.some(w=>w.id===db.activeWh))db.activeWh=bs.length?bs[0].id:'';db.items.forEach(i=>{if(!i.whId)i.whId=db.activeWh;if(!i.branchId)i.branchId=db.activeBranch});db.vouchers.forEach(v=>{if(!v.whId)v.whId=db.activeWh;if(!v.branchId)v.branchId=db.activeBranch})}
@@ -185,8 +182,8 @@ const bal=(i,t)=>(+i.open||0)+t.in-t.out;
 function pHead(title,extra,id){const m=db.meta||{};return `<div class="phead"><div class="ph-l">${m.logo?`<img src="${esc(m.logo)}" alt="">`:''}<div><b>${esc(m.wh||'إدارة المستودع')}</b><span>${esc(m.sub||'')} • ${esc(brName(db.activeBranch))} - ${esc(whName(db.activeWh))}</span></div></div><div class="ph-r"><h3>${esc(title)}</h3><small${id?' id="'+id+'"':''}>${esc(extra||'')}</small></div></div>`}
 const pSig=(a,b)=>`<div class="psig"><div>${esc(a)}:<br><br>....................</div><div>${esc(b)}:<br><br>....................</div><div>الإدارة / المراجعة:<br><br>....................</div></div>`;
 async function sbFetch(path,opts={}){const tok=(opts.auth!==false&&session&&session.access_token)?session.access_token:SB_KEY,headers=Object.assign({apikey:SB_KEY,Authorization:'Bearer '+tok,'Content-Type':'application/json'},opts.headers||{}),res=await fetch(SB_URL+path,Object.assign({},opts,{headers})),text=await res.text();let json=null;try{json=text?JSON.parse(text):null}catch(e){}if(!res.ok){const msg=(json&&(json.msg||json.message||json.error_description||json.error))||text||('HTTP '+res.status),err=new Error(msg);err.status=res.status;err.code=json&&json.code;throw err}return json}
-function saveSession(data){if(!data||!data.access_token)return;session={access_token:data.access_token,refresh_token:data.refresh_token,expires_at:Date.now()+(+data.expires_in||3600)*1000,user_id:data.user&&data.user.id,email:data.user&&data.user.email};try{localStorage.setItem(SKEY,JSON.stringify(session))}catch(e){}if(session.email&&session.email.endsWith('@inv2027.app'))user={id:session.user_id,name:session.email.split('@')[0]}}
-function clearSession(){session=null;user=null;try{localStorage.removeItem(SKEY)}catch(e){}}
+function saveSession(data){if(!data||!data.access_token)return;session={access_token:data.access_token,refresh_token:data.refresh_token,expires_at:Date.now()+(+data.expires_in||3600)*1000,user_id:data.user&&data.user.id,email:data.user&&data.user.email};if(session.email&&session.email.endsWith('@inv2027.app'))user={id:session.user_id,name:session.email.split('@')[0]}}
+function clearSession(){session=null;user=null}
 async function ensureSession(){if(!session)return false;if(session.expires_at&&Date.now()>session.expires_at-60000&&session.refresh_token){try{const d=await sbFetch('/auth/v1/token?grant_type=refresh_token',{method:'POST',auth:false,body:JSON.stringify({refresh_token:session.refresh_token})});saveSession(d)}catch(e){clearSession();return false}}return!!session}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('تعذر الحفظ','err')}if(user)schedulePush()};
 function schedulePush(){if(pushT)clearTimeout(pushT);setStatus('pending');pushT=setTimeout(()=>pushCloud(),700)}
@@ -203,7 +200,21 @@ function computeMov(){const mf=movFrom,mt=movTo,its=activeItems(),vss=activeVouc
 function exportMovCsv(){const r=computeMov(),rows=[['ملخص الحركة',whName(db.activeWh),'من',r.mf||'البداية','إلى',r.mt||'الآن'],[],['الصنف','أول الفترة','دخول','خروج','آخر الفترة','بالكراتين','بالبالات']];r.sum.forEach(x=>rows.push([x.name,x.open,x.inp,x.outp,x.close,eqTxt(x.close,x.cs,'كرتون'),eqTxt(x.close,x.bs,'بالة')]));rows.push([],['التفاصيل'],['التاريخ','النوع','الرقم','الجهة','الصنف','الكمية','الوحدة','القطع','الرصيد']);r.det.forEach(x=>rows.push([x.date,x.type,x.no,x.party,x.name,x.qty,x.unit,x.pcs,x.run]));dlCsv('حركة-'+whName(db.activeWh),rows)}
 function vAuth(){const isUp=authMode==='signup';return `<div class="card auth"><h2>📦 جرد المستودع 2027</h2><div class="tabs"><button class="${!isUp?'on':''}" data-a="authTab" data-m="login">تسجيل الدخول</button><button class="${isUp?'on':''}" data-a="authTab" data-m="signup">حساب جديد</button></div><label>اسم المستخدم<input id="au" autocomplete="username" value="${esc(authU)}" placeholder="مثال: ahmed_1"></label><label>كلمة المرور<input id="ap" type="password" autocomplete="${isUp?'new-password':'current-password'}"></label>${isUp?`<label>تأكيد كلمة المرور<input id="ap2" type="password" autocomplete="new-password"></label>`:''}<button class="b p" style="width:100%" data-a="doAuth">${isUp?'إنشاء الحساب':'دخول'}</button><div id="amsg" class="amsg${amsgOk?' ok':''}">${esc(amsg)}</div><p class="hint">اسم المستخدم: أحرف إنجليزية وأرقام و _ . - (3 خانات على الأقل).</p></div>`}
 function fillSelectors(){const sb=$('#selBranch'),sw=$('#selWh');if(!sb||!sw)return;sb.innerHTML=db.branches.map(b=>`<option value="${b.id}" ${b.id===db.activeBranch?'selected':''}>${esc(b.name)}</option>`).join('');const bs=db.warehouses.filter(w=>w.branchId===db.activeBranch);sw.innerHTML=bs.map(w=>`<option value="${w.id}" ${w.id===db.activeWh?'selected':''}>${esc(w.name)}</option>`).join('')}
-function render(){const aside=document.getElementById('side'),mnav=document.getElementById('mnav'),ub=document.getElementById('ubar');if(!user){aside.style.display='none';ub.hidden=true;mnav.style.display='none';$('#app').innerHTML=vAuth();return}aside.style.display=window.innerWidth>860?'flex':'none';ub.hidden=false;mnav.style.display='';$('#uname').textContent=user.name;$('#uav').textContent=(user.name||'؟').slice(0,2).toUpperCase();fillSelectors();document.querySelectorAll('aside button[data-go],#mnav button[data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===page));$('#app').innerHTML=page==='items'?vItems():page==='bal'?vBal():page==='mov'?vMov():page==='org'?vOrg():page==='bk'?vBk():(ed?vEd():vList())}
+function render(){
+  const shell=$('#appShell'),aside=document.getElementById('side'),mnav=document.getElementById('mnav'),authHost=$('#authHost');
+  if(!user){
+    shell.hidden=true;mnav.hidden=true;authHost.hidden=false;
+    authHost.innerHTML=vAuth();
+    return;
+  }
+  authHost.hidden=true;authHost.innerHTML='';
+  shell.hidden=false;mnav.hidden=false;
+  aside.style.display=window.innerWidth>860?'flex':'none';
+  $('#uname').textContent=user.name;$('#uav').textContent=(user.name||'؟').slice(0,2).toUpperCase();
+  fillSelectors();
+  document.querySelectorAll('aside button[data-go],#mnav button[data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===page));
+  $('#app').innerHTML=page==='items'?vItems():page==='bal'?vBal():page==='mov'?vMov():page==='org'?vOrg():page==='bk'?vBk():(ed?vEd():vList());
+}
 function nextNo(t){const n=activeVouchers(t).map(v=>parseInt(v.no)||0);return String((n.length?Math.max(...n):0)+1)}
 function vItems(){const m=totals(),its=activeItems(),totBal=its.reduce((s,i)=>s+bal(i,m[i.id]),0),low=its.filter(i=>bal(i,m[i.id])<=0).length;const f=its.filter(i=>!q||norm(i.name).includes(norm(q))).slice().sort((a,b)=>{let va=sortBy==='name'?(a.name||''):bal(a,m[a.id]),vb=sortBy==='name'?(b.name||''):bal(b,m[b.id]);return (va>vb?1:va<vb?-1:0)*sortDir});const arrow=k=>sortBy===k?(sortDir>0?' ▲':' ▼'):'';const rows=f.map(i=>{const t=m[i.id],b=bal(i,t),bdg=b<0?'<span class="badge red">سالب</span>':b===0?'<span class="badge amber">صفر</span>':'<span class="badge green">متوفر</span>';return `<tr><td data-l="الاسم"><input data-f="name" data-id="${i.id}" value="${esc(i.name)}"></td><td data-l="كرتون" class="num"><input type="number" min="0" data-f="cs" data-id="${i.id}" value="${esc(i.cs)}"></td><td data-l="بالة" class="num"><input type="number" min="0" data-f="bs" data-id="${i.id}" value="${esc(i.bs)}"></td><td data-l="أول المدة" class="num"><input type="number" data-f="open" data-id="${i.id}" value="${esc(i.open)}"></td><td data-l="الرصيد" class="num">${fmt(b)} ${bdg}</td><td class="noprint"><button class="b d ib" data-a="reqDelItem" data-id="${i.id}">🗑️</button></td></tr>`}).join('');return pHead('الأصناف',whName(db.activeWh))+`<h2>🏷️ الأصناف <span class="badge blue">${esc(brName(db.activeBranch))} • ${esc(whName(db.activeWh))}</span></h2><div class="stats"><div class="stat blue"><div class="ico">🏷️</div><div><div class="lbl">أصناف المستودع</div><div class="val">${fmt(its.length)}</div></div></div><div class="stat green"><div class="ico">📦</div><div><div class="lbl">إجمالي الرصيد</div><div class="val">${fmt(totBal)}</div></div></div><div class="stat amber"><div class="ico">⚠️</div><div><div class="lbl">منخفضة/صفر</div><div class="val">${fmt(low)}</div></div></div><div class="stat blue"><div class="ico">🧾</div><div><div class="lbl">سندات المستودع</div><div class="val">${fmt(activeVouchers().length)}</div></div></div></div><div class="card noprint"><div class="row"><button class="b p" data-a="openAddItem">+ إضافة صنف</button><label>بحث<input id="q" value="${esc(q)}" placeholder="ابحث..." style="width:190px"></label><label>ترتيب<select id="sortSel"><option value="name" ${sortBy==='name'?'selected':''}>أبجدي</option><option value="bal" ${sortBy==='bal'?'selected':''}>الرصيد</option></select></label><button class="b" data-a="sortDir">${sortDir>0?'⬆️':'⬇️'}</button><button class="b" data-a="exportItems">📊 Excel</button></div></div>${f.length?`<div class="wrap"><table class="resp"><thead><tr><th class="sortable" data-a="sort" data-k="name">الاسم${arrow('name')}</th><th>الكرتون</th><th>البالة</th><th>أول المدة</th><th class="sortable" data-a="sort" data-k="bal">الرصيد${arrow('bal')}</th><th class="noprint"></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="card empty">لا توجد أصناف في هذا المستودع.</div>'}`}
 function vList(){const t=page,s=norm(q),list=activeVouchers(t).filter(v=>!s||norm(v.no+' '+v.party+' '+v.lines.map(l=>{const it=item(l.item);return it?it.name:''}).join(' ')).includes(s)&&(!df||(v.date||'')>=df)&&(!dt||(v.date||'')<=dt)).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(parseInt(b.no)||0)-(parseInt(a.no)||0));const rows=list.map(v=>`<tr class="clickable" data-a="open" data-id="${v.id}"><td data-l="الرقم"><span class="badge ${t==='in'?'green':'red'}">${t==='in'?'دخول':'خروج'}</span> ${esc(v.no)}</td><td data-l="التاريخ">${esc(v.date)}</td><td data-l="الجهة">${esc(v.party)}</td><td data-l="الأصناف" class="num">${v.lines.length}</td><td data-l="القطع" class="num"><b>${fmt(v.lines.reduce((s,l)=>s+pcs(l),0))}</b></td><td class="noprint"><button class="b ib" data-a="open" data-id="${v.id}">✏️</button> <button class="b d ib" data-a="reqDelV" data-id="${v.id}">🗑️</button></td></tr>`).join('');const totQ=list.reduce((s,v)=>s+v.lines.reduce((a,l)=>a+pcs(l),0),0);return pHead(t==='in'?'سندات الدخول':'سندات الخروج',whName(db.activeWh))+`<h2>${t==='in'?'📥 سندات الدخول':'📤 سندات الخروج'} <span class="badge blue">${esc(whName(db.activeWh))}</span></h2><div class="card noprint"><div class="row"><button class="b p" data-a="newV">+ ${T[t]} جديد</button><label>بحث<input id="q" value="${esc(q)}" style="width:170px"></label><label>من<input type="date" id="df" value="${esc(df)}"></label><label>إلى<input type="date" id="dt" value="${esc(dt)}"></label>${(q||df||dt)?'<button class="b" data-a="clrVf">✖</button>':''}<button class="b" data-a="exportVList" data-t="${t}">📊 Excel</button></div><p style="color:var(--mut);font-size:12.5px;margin:10px 0 0">عدد: ${list.length} • القطع: ${fmt(totQ)}</p></div>${list.length?`<div class="wrap"><table class="resp"><thead><tr><th>الرقم</th><th>التاريخ</th><th>${t==='in'?'من / الكونتينر':'المستلم / السائق'}</th><th>الأصناف</th><th>إجمالي القطع</th><th class="noprint"></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="card empty">لا توجد سندات لهذا المستودع.</div>'}`}
@@ -244,6 +255,6 @@ db.meta=Object.assign({},DEFMETA,db.meta||{});ensureOrg();
 try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}
 function tickClock(){const el=$('#clk');if(el)el.textContent=new Date().toLocaleString('ar-SA',{dateStyle:'medium',timeStyle:'short'})}
 setInterval(tickClock,30000);tickClock();
-function initAuth(){render();if(session&&session.user_id&&session.email&&session.email.endsWith('@inv2027.app')){const uname=session.email.split('@')[0];user={id:session.user_id,name:uname};render();pullCloud(uname).then(()=>render()).catch(()=>render())}}
-initAuth();
+window.addEventListener('resize',()=>{if(user){const aside=document.getElementById('side');if(aside)aside.style.display=window.innerWidth>860?'flex':'none'}});
+render();
 </script></body></html>
