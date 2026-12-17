@@ -289,7 +289,11 @@ async function pushCloud(silent=false){
   if(!user)return;if(syncing){if(!silent)schedulePush();return}syncing=true;if(!silent)setStatus('saving');
   try{
     if(!await ensureSession())throw new Error('انتهت الجلسة');
-    await sbFetch('/rest/v1/inventory_data?on_conflict=user_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates'},body:JSON.stringify({user_id:WS.ownerId,data:db,updated_at:new Date().toISOString()})});
+    if(WS.ownerId===user.id){
+      await sbFetch('/rest/v1/inventory_data?on_conflict=user_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates'},body:JSON.stringify({user_id:user.id,data:db,updated_at:new Date().toISOString()})});
+    }else{
+      await sbFetch('/rest/v1/inventory_data?user_id=eq.'+encodeURIComponent(WS.ownerId),{method:'PATCH',body:JSON.stringify({data:db,updated_at:new Date().toISOString()})});
+    }
     lastSync=new Date();setStatus('ok');
   }catch(e){setStatus('err',e.message||'خطأ في الحفظ')}finally{syncing=false}
 }
