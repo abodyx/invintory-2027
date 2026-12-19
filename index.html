@@ -1852,4 +1852,115 @@ body.dark::after{
   body::before,body::after{display:none!important}
 }
 </style>
+  <style id="mobileLiquidFix">
+/* ===== MOBILE-ONLY LIQUID GLASS COMPACT FIX ===== */
+@media screen and (max-width:860px){
+
+  /* ===== TOPBAR: 2 compact rows ===== */
+  #ubar{
+    display:grid !important;
+    grid-template-columns:auto minmax(0,1fr) auto auto auto auto auto auto !important;
+    grid-template-areas:
+      "av un st nb sr pw th sy lo"
+      "wh wh wh wh wh wh wh wh wh" !important;
+    gap:5px !important;
+    padding:8px 10px !important;
+    margin:8px 8px 4px !important;
+    top:6px !important;
+    border-radius:18px !important;
+    align-items:center !important;
+  }
+  #ubar .avatar{grid-area:av;width:32px !important;height:32px !important;border-radius:11px !important;font-size:12px !important}
+  #ubar .uname{grid-area:un;min-width:0;overflow:hidden}
+  #ubar .uname span{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #ubar .uname small{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #ubar .spacer{display:none !important}
+
+  /* connection status as compact dot only */
+  #ubar .sstat{
+    grid-area:st;width:26px !important;height:26px !important;padding:0 !important;
+    justify-content:center !important;font-size:0 !important;gap:0 !important;
+    background:transparent !important;border:0 !important;box-shadow:none !important;
+    overflow:hidden;
+  }
+  #ubar .sstat::before{width:10px !important;height:10px !important;margin:0 !important}
+  #ubar .clock{display:none !important}
+
+  /* action buttons as circular icons */
+  #ubar button.b.ib,
+  #ubar button.b.rel{
+    width:30px !important;height:30px !important;min-width:30px !important;
+    padding:0 !important;border-radius:50% !important;
+    font-size:13px !important;line-height:1 !important;
+    display:grid !important;place-items:center !important;
+  }
+  #ubar button[data-a="openNotif"]{grid-area:nb}
+  #ubar button[data-a="openSearch"]{grid-area:sr}
+  #ubar button[data-a="pwdModal"]{grid-area:pw}
+  #ubar button[data-a="theme"]{grid-area:th}
+  #ubar button[data-a="syncNow"]{grid-area:sy}
+  #ubar button[data-a="logout"]{
+    grid-area:lo;width:30px !important;height:30px !important;
+    padding:0 !important;border-radius:50% !important;font-size:0 !important;
+    display:grid !important;place-items:center !important;
+  }
+  #ubar button[data-a="logout"]::before{content:"🚪";font-size:13px;line-height:1}
+  #ubar .notif-dot{top:-4px !important;left:-4px !important;min-width:15px !important;height:15px !important;font-size:9px !important;border-width:1.5px !important}
+
+  /* selectors row: 3 equal columns */
+  #ubar .whsel{
+    grid-area:wh;width:100% !important;
+    display:grid !important;grid-template-columns:1fr 1fr 1fr !important;
+    gap:4px !important;padding:3px !important;border-radius:13px !important;
+    margin:0 !important;
+  }
+  #ubar .whsel > span{display:none !important}
+  #ubar .whsel select{
+    width:100% !important;max-width:100% !important;
+    font-size:11px !important;padding:5px 6px !important;
+    border-radius:9px !important;height:30px !important;
+    text-overflow:ellipsis;
+  }
+
+  /* ===== PAGE SPACING & TITLES ===== */
+  main{padding:6px 10px 108px !important}
+  h2{font-size:17.5px !important;line-height:1.35;margin-bottom:10px !important;gap:6px !important}
+  h2 .badge{font-size:10px !important}
+
+  /* ===== QUICK-ACTION ROWS: horizontal swipe ===== */
+  #app > .card.noprint > .row{
+    flex-wrap:nowrap !important;
+    overflow-x:auto !important;
+    -webkit-overflow-scrolling:touch;
+    padding-bottom:4px !important;
+    gap:6px !important;
+    align-items:center !important;
+    scrollbar-width:none;
+  }
+  #app > .card.noprint > .row::-webkit-scrollbar{display:none}
+  #app > .card.noprint > .row > button.b,
+  #app > .card.noprint > .row > .view-pill{
+    flex:0 0 auto !important;
+    padding:6px 11px !important;
+    font-size:12px !important;
+    border-radius:12px !important;
+    white-space:nowrap;
+  }
+
+  /* ===== COMPACT STATS & CARDS ===== */
+  .stats{gap:8px !important}
+  .stat{padding:10px 11px !important;border-radius:16px !important;gap:9px !important}
+  .stat .ico{width:38px !important;height:38px !important;border-radius:12px !important;font-size:17px !important}
+  .stat .val{font-size:17px !important}
+  .stat .lbl{font-size:10.5px !important}
+  .card{padding:12px !important;border-radius:18px !important;margin-bottom:10px !important}
+  .card h3{font-size:14px !important}
+
+  /* ===== BOTTOM DOCK spacing ===== */
+  .mnav{padding:5px !important;border-radius:22px !important}
+  .mnav button{font-size:9px !important;padding:7px 2px !important}
+  .mnav button .ic{font-size:15px !important}
+  .stickybar{bottom:82px !important;padding:10px 12px !important}
+}
+</style>
 </html>
