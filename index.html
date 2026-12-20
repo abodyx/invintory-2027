@@ -350,3 +350,366 @@ setInterval(backupDbMeta,4000);
 window.openIdentityModal=openModal;
 })();
 </script>
+<style id="identityManagerStyle">
+#idFab{position:fixed;left:16px;bottom:16px;z-index:170;display:flex;gap:8px}
+@media(max-width:860px){#idFab{left:10px;bottom:84px}}
+.id-mask{position:fixed;inset:0;background:rgba(2,6,23,.6);backdrop-filter:blur(5px);z-index:300;display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto}
+.id-modal{width:100%;max-width:420px;background:var(--pn,#fff);color:var(--ink,#1e293b);border:1px solid var(--ln,#e2e8f0);border-radius:20px;box-shadow:0 24px 70px rgba(2,6,23,.4);padding:20px}
+.id-modal h3{margin:0 0 4px;font-size:17px}
+.id-modal p.id-sub{margin:0 0 14px;font-size:12px;color:var(--mut,#64748b)}
+.id-body{display:flex;flex-direction:column;gap:10px}
+.id-body label{display:flex;flex-direction:column;font-size:12px;color:var(--mut,#64748b);gap:4px;font-weight:600}
+.id-body input[type=text],.id-body input:not([type=file]){padding:9px 11px;border:1px solid var(--ln,#e2e8f0);border-radius:10px;background:var(--pn,#fff);color:var(--ink,#1e293b);font:inherit;width:100%}
+.id-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.id-prev{margin-top:4px;min-height:10px;display:flex;align-items:center;gap:8px}
+.id-prev img{height:54px;width:54px;object-fit:cover;border-radius:12px;border:1px solid var(--ln,#e2e8f0);background:#fff;padding:2px}
+.id-foot{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.id-msg{font-size:12px;margin-top:8px;color:var(--bad,#dc2626);min-height:16px}
+.id-msg.ok{color:var(--in,#16a34a)}
+@media(max-width:420px){.id-foot button{flex:1}}
+</style>
+<script>
+(function(){
+'use strict';
+var IDKEY='inv_identity_v1';
+var pendingLogo='';
+var maskEl=null;
+
+function getSavedIdentity(){
+  try{return JSON.parse(localStorage.getItem(IDKEY)||'{}')||{};}catch(e){return{};}
+}
+function setSavedIdentity(o){
+  try{o.updatedAt=Date.now();localStorage.setItem(IDKEY,JSON.stringify(o));}catch(e){}
+}
+function saveSavedIdentityRaw(o){
+  try{localStorage.setItem(IDKEY,JSON.stringify(o));}catch(e){}
+}
+function getDb(){
+  try{return (typeof db!=='undefined'&&db)?db:null;}catch(e){return null;}
+}
+function getWsKey(){
+  try{if(typeof wsKey==='function')return wsKey();}catch(e){}
+  return 'makhzani2027';
+}
+function saveDbLocal(d){
+  try{localStorage.setItem(getWsKey(),JSON.stringify(d));}catch(e){}
+}
+function escAttr(s){
+  return String(s==null?'':s).replace(/[&<>"']/g,function(c){return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];});
+}
+
+function updateSidebarLogo(){
+  var d=getDb();if(!d||!d.meta)return;
+  var logo=d.meta.logo||'';
+  var els=document.querySelectorAll('.brand .logo');
+  els.forEach(function(el){
+    if(logo){
+      el.innerHTML='<img src="'+escAttr(logo)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block">';
+      el.style.padding='0';
+      el.style.overflow='hidden';
+    }else{
+      el.innerHTML='🛏️';
+    }
+  });
+  var brand=d.meta.brand||'مخزني';
+  var bt=document.getElementById('brTitle');
+  if(bt)bt.textContent=brand;
+  document.title=brand+' | إدارة كميات المستودعات';
+}
+
+function applyIdentityToUi(){
+  updateSidebarLogo();
+  replaceIdentityCard();
+}
+var oldApplyBrand=(typeof window.applyBrand==='function')?window.applyBrand:null;
+window.applyBrand=function(){
+  if(oldApplyBrand){try{oldApplyBrand();}catch(e){}}
+  updateSidebarLogo();
+};
+
+async function getValidToken(){
+  try{
+    if(typeof session!=='undefined'&&session&&session.access_token){
+      if(!session.expires_at||Date.now()<session.expires_at-60000)return session.access_token;
+    }
+  }catch(e){}
+  try{
+    if(typeof ensureSession==='function'){
+      var ok=await ensureSession();
+      if(ok&&typeof session!=='undefined'&&session&&session.access_token)return session.access_token;
+    }
+  }catch(e){}
+  throw new Error('انتهت الجلسة — سجّل الدخول مرة أخرى');
+}
+
+async function directCloudSave(){
+  if(!navigator.onLine)throw new Error('لا يوجد اتصال بالإنترنت — تم الحفظ على الجهاز فقط');
+  var d=getDb();if(!d)throw new Error('بيانات التطبيق غير متاحة');
+  if(typeof user==='undefined'||!user)throw new Error('سجّل الدخول أولًا');
+  var token=await getValidToken();
+  var ownerId=(typeof WS!=='undefined'&&WS.ownerId)?WS.ownerId:user.id;
+  var url=SB_URL+'/rest/v1/inventory_data';
+  var headers={
+    'apikey':SB_KEY,
+    'Authorization':'Bearer '+token,
+    'Content-Type':'application/json'
+  };
+  var res;
+  if(ownerId===user.id){
+    headers['Prefer']='resolution=merge-duplicates';
+    res=await fetch(url+'?on_conflict=user_id',{
+      method:'POST',
+      headers:headers,
+      body:JSON.stringify({user_id:user.id,data:d,updated_at:new Date().toISOString()})
+    });
+  }else{
+    res=await fetch(url+'?user_id=eq.'+encodeURIComponent(ownerId),{
+      method:'PATCH',
+      headers:headers,
+      body:JSON.stringify({data:d,updated_at:new Date().toISOString()})
+    });
+  }
+  if(!res.ok){
+    var txt=await res.text();
+    throw new Error('فشل الرفع للسحابة ('+res.status+'): '+txt.slice(0,160));
+  }
+  try{if(typeof serverUpdatedAt!=='undefined')serverUpdatedAt=new Date().toISOString();}catch(e){}
+  try{if(typeof lastSync!=='undefined')lastSync=new Date();}catch(e){}
+  try{if(typeof dirty!=='undefined')dirty=false;}catch(e){}
+  try{if(typeof setStatus==='function')setStatus('ok');}catch(e){}
+}
+
+function setModalMsg(txt,ok){
+  var el=document.getElementById('idMsg');
+  if(!el)return;
+  el.textContent=txt||'';
+  el.className='id-msg'+(ok?' ok':'');
+}
+function closeModal(){
+  if(maskEl){maskEl.remove();maskEl=null;}
+  pendingLogo='';
+}
+function openIdentityModal(){
+  try{
+    if(typeof user==='undefined'||!user){if(typeof toast==='function')toast('سجّل الدخول أولًا','err');return;}
+    if(typeof guardWrite==='function'&&!guardWrite())return;
+  }catch(e){}
+  closeModal();
+  var d=getDb()||{meta:{}};
+  var m=d.meta||{};
+  pendingLogo=m.logo||'';
+  maskEl=document.createElement('div');
+  maskEl.className='id-mask';
+  maskEl.innerHTML=
+    '<div class="id-modal">'+
+      '<h3>🎨 هوية الموقع</h3>'+
+      '<p class="id-sub">اسم التطبيق والشعار — يُحفظ على الجهاز وفي السحابة مباشرة.</p>'+
+      '<div class="id-body">'+
+        '<label>اسم التطبيق<input id="idBrand" type="text" value="'+escAttr(m.brand||'مخزني')+'" placeholder="مثال: مخزني"></label>'+
+        '<label>اسم المؤسسة / المستودع<input id="idWh" type="text" value="'+escAttr(m.wh||'')+'" placeholder="مثال: إدارة المستودعات"></label>'+
+        '<label>سطر فرعي<input id="idSub" type="text" value="'+escAttr(m.sub||'')+'" placeholder="نظام إدارة كميات المفارش والمخزون"></label>'+
+        '<div class="id-row">'+
+          '<label style="flex:1;min-width:150px">رفع شعار من الجهاز<input type="file" id="idLogoFile" accept="image/png,image/jpeg,image/jpg,image/webp"></label>'+
+          '<button class="b d" type="button" id="idClearLogo" style="margin-top:18px">إزالة الشعار</button>'+
+        '</div>'+
+        '<div class="id-prev" id="idLogoPrev">'+(pendingLogo?'<img src="'+escAttr(pendingLogo)+'" alt=""> <span style="font-size:11px;color:var(--mut)">الشعار الحالي</span>':'<span style="font-size:11px;color:var(--mut)">لا يوجد شعار</span>')+'</div>'+
+      '</div>'+
+      '<div class="id-msg" id="idMsg"></div>'+
+      '<div class="id-foot">'+
+        '<button class="b" type="button" id="idCancel">إلغاء</button>'+
+        '<button class="b p" type="button" id="idSave">💾 حفظ الهوية</button>'+
+      '</div>'+
+    '</div>';
+  document.body.appendChild(maskEl);
+  maskEl.addEventListener('click',function(e){if(e.target===maskEl)closeModal();});
+  document.getElementById('idCancel').addEventListener('click',closeModal);
+  document.getElementById('idClearLogo').addEventListener('click',function(){
+    pendingLogo='';
+    document.getElementById('idLogoPrev').innerHTML='<span style="font-size:11px;color:var(--mut)">تم إزالة الشعار — اضغط حفظ للتأكيد</span>';
+  });
+  document.getElementById('idLogoFile').addEventListener('change',handleLogoFileChange);
+  document.getElementById('idSave').addEventListener('click',saveIdentityFromModal);
+}
+
+function handleLogoFileChange(e){
+  var f=e.target.files&&e.target.files[0];
+  if(!f)return;
+  if(!f.type||f.type.indexOf('image/')!==0){
+    setModalMsg('اختر ملف صورة صالح (JPG / PNG / WEBP)');
+    e.target.value='';
+    return;
+  }
+  if(f.size>8*1024*1024){
+    setModalMsg('حجم الصورة كبير جدًا — اختر صورة أقل من 8 ميجا');
+    e.target.value='';
+    return;
+  }
+  setModalMsg('جاري معالجة الصورة...',true);
+  var reader=new FileReader();
+  reader.onload=function(){
+    var img=new Image();
+    img.onload=function(){
+      try{
+        var maxW=220,maxH=220;
+        var w=img.width||img.naturalWidth,h=img.height||img.naturalHeight;
+        if(!w||!h){setModalMsg('تعذر قراءة أبعاد الصورة');return;}
+        var scale=Math.min(1,maxW/w,maxH/h);
+        w=Math.max(1,Math.round(w*scale));
+        h=Math.max(1,Math.round(h*scale));
+        var c=document.createElement('canvas');
+        c.width=w;c.height=h;
+        var ctx=c.getContext('2d');
+        ctx.fillStyle='#ffffff';
+        ctx.fillRect(0,0,w,h);
+        ctx.drawImage(img,0,0,w,h);
+        var dataUrl=c.toDataURL('image/jpeg',0.85);
+        pendingLogo=dataUrl;
+        var prev=document.getElementById('idLogoPrev');
+        if(prev)prev.innerHTML='<img src="'+escAttr(dataUrl)+'" alt=""> <span style="font-size:11px;color:var(--mut)">جاهز للحفظ</span>';
+        setModalMsg('تم تجهيز الشعار — اضغط «حفظ الهوية»',true);
+      }catch(err){
+        setModalMsg('تعذر معالجة الصورة: '+(err.message||err));
+      }
+    };
+    img.onerror=function(){setModalMsg('الصورة غير مدعومة أو تالفة — جرّب JPG أو PNG');};
+    img.src=reader.result;
+  };
+  reader.onerror=function(){setModalMsg('تعذر قراءة الملف من الجهاز');};
+  reader.readAsDataURL(f);
+}
+
+async function saveIdentityFromModal(){
+  var brandEl=document.getElementById('idBrand');
+  var whEl=document.getElementById('idWh');
+  var subEl=document.getElementById('idSub');
+  var brand=brandEl?brandEl.value.trim():'مخزني';
+  if(!brand)brand='مخزني';
+  var wh=whEl?whEl.value.trim():'';
+  var sub=subEl?subEl.value.trim():'';
+  var d=getDb();if(!d)return;
+  d.meta=d.meta||{};
+  d.meta.brand=brand;
+  d.meta.wh=wh;
+  d.meta.sub=sub;
+  d.meta.logo=pendingLogo||'';
+  setSavedIdentity({brand:brand,wh:wh,sub:sub,logo:d.meta.logo});
+  saveDbLocal(d);
+  applyIdentityToUi();
+  document.querySelectorAll('[data-meta]').forEach(function(inp){
+    var k=inp.dataset.meta;
+    if(k==='brand')inp.value=brand;
+    if(k==='wh')inp.value=wh;
+    if(k==='sub')inp.value=sub;
+    if(k==='logo')inp.value='';
+  });
+  var btn=document.getElementById('idSave');
+  if(btn){btn.disabled=true;btn.textContent='جاري الحفظ في السحابة...';}
+  setModalMsg('جاري الحفظ في السحابة...',true);
+  try{
+    await directCloudSave();
+    if(typeof toast==='function')toast('تم حفظ هوية الموقع في الجهاز والسحابة ✅','ok');
+    closeModal();
+    if(typeof render==='function')render();
+    setTimeout(applyIdentityToUi,50);
+  }catch(err){
+    if(btn){btn.disabled=false;btn.textContent='💾 حفظ الهوية';}
+    setModalMsg('تم الحفظ على الجهاز فقط — '+(err.message||'تعذر الرفع للسحابة'));
+    if(typeof toast==='function')toast('محفوظ محليًا، لكن تعذر الرفع للسحابة','err');
+  }
+}
+
+function replaceIdentityCard(){
+  try{
+    if(typeof page==='undefined'||page!=='bk')return;
+    var inputs=document.querySelectorAll('[data-meta="brand"],[data-meta="wh"],[data-meta="sub"],[data-meta="logo"]');
+    if(!inputs.length)return;
+    var card=inputs[0].closest('.card');
+    if(!card||card.dataset.idCardV2==='1')return;
+    card.dataset.idCardV2='1';
+    var d=getDb()||{meta:{}};
+    var m=d.meta||{};
+    card.innerHTML=
+      '<h3>🎨 هوية الموقع (الاسم والشعار)</h3>'+
+      '<p style="font-size:12.5px;color:var(--mut);margin:0 0 10px">تم استبدال حقول الهوية القديمة بنظام حفظ جديد مباشر يضمن التغيير على الجهاز وفي السحابة.</p>'+
+      '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">'+
+        (m.logo?'<img src="'+escAttr(m.logo)+'" alt="" style="height:56px;width:56px;object-fit:cover;border-radius:12px;border:1px solid var(--ln);background:#fff;padding:2px">':'<div style="height:56px;width:56px;border-radius:12px;border:1px dashed var(--ln);display:grid;place-items:center;font-size:22px">🛏️</div>')+
+        '<div><b style="font-size:15px">'+escAttr(m.brand||'مخزني')+'</b><div style="font-size:12px;color:var(--mut)">'+escAttr(m.wh||'')+' — '+escAttr(m.sub||'')+'</div></div>'+
+        '<button class="b p" type="button" id="openIdentityFromSettings" style="margin-inline-start:auto">🎨 تعديل الاسم والشعار</button>'+
+      '</div>';
+    var b=document.getElementById('openIdentityFromSettings');
+    if(b)b.addEventListener('click',openIdentityModal);
+  }catch(e){}
+}
+
+function ensureFab(){
+  try{
+    var old=document.getElementById('idFab');
+    if(old)old.remove();
+    if(typeof user==='undefined'||!user)return;
+    var fab=document.createElement('div');
+    fab.id='idFab';
+    fab.innerHTML='<button class="b p" type="button" id="openIdentityBtn" title="هوية الموقع">🎨 هوية الموقع</button>';
+    document.body.appendChild(fab);
+    document.getElementById('openIdentityBtn').addEventListener('click',openIdentityModal);
+  }catch(e){}
+}
+
+var _renderFn=(typeof window.render==='function')?window.render:null;
+if(_renderFn){
+  window.render=function(){
+    _renderFn();
+    setTimeout(function(){
+      updateSidebarLogo();
+      ensureFab();
+      replaceIdentityCard();
+    },40);
+  };
+}
+
+var _pullCloudFn=(typeof window.pullCloud==='function')?window.pullCloud:null;
+if(_pullCloudFn){
+  window.pullCloud=async function(){
+    var saved=getSavedIdentity();
+    var localRaw=null;
+    try{localRaw=JSON.parse(localStorage.getItem(getWsKey())||'{}');}catch(e){}
+    await _pullCloudFn();
+    var d=getDb();
+    if(d&&d.meta){
+      var cloudBrand=d.meta.brand||'مخزني';
+      var cloudLogo=d.meta.logo||'';
+      var cloudTime=0;
+      try{if(typeof serverUpdatedAt!=='undefined'&&serverUpdatedAt)cloudTime=new Date(serverUpdatedAt).getTime();}catch(e){}
+      if(!saved.brand&&localRaw&&localRaw.meta){
+        saved={brand:localRaw.meta.brand,wh:localRaw.meta.wh,sub:localRaw.meta.sub,logo:localRaw.meta.logo,updatedAt:0};
+      }
+      if(saved.updatedAt&&cloudTime&&saved.updatedAt<=cloudTime+1000){
+        saveSavedIdentityRaw({brand:cloudBrand,wh:d.meta.wh||'',sub:d.meta.sub||'',logo:cloudLogo,updatedAt:cloudTime});
+      }else if((cloudBrand==='مخزني'&&saved.brand&&saved.brand!=='مخزني')||(!cloudLogo&&saved.logo)||(saved.updatedAt&&saved.updatedAt>cloudTime+2000)){
+        d.meta.brand=saved.brand||d.meta.brand;
+        d.meta.wh=saved.wh!==undefined?saved.wh:d.meta.wh;
+        d.meta.sub=saved.sub!==undefined?saved.sub:d.meta.sub;
+        d.meta.logo=saved.logo!==undefined?saved.logo:d.meta.logo;
+        saveDbLocal(d);
+        updateSidebarLogo();
+        try{await directCloudSave();}catch(e){}
+      }
+    }
+    updateSidebarLogo();
+    replaceIdentityCard();
+  };
+}
+
+function initIdentity(){
+  document.querySelectorAll('.settings-bar,.settings-savebar').forEach(function(el){el.remove();});
+  updateSidebarLogo();
+  ensureFab();
+  replaceIdentityCard();
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initIdentity);
+else initIdentity();
+setTimeout(initIdentity,400);
+setTimeout(initIdentity,1200);
+setInterval(function(){updateSidebarLogo();},3000);
+window.openIdentityModal=openIdentityModal;
+})();
+</script>
